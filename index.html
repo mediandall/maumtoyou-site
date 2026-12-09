@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="ko">
+<!--
+  ============================================================
+  공지 배너 관리 방법  (<ul class="notice-list"> 부분)
+  ============================================================
+  • 공지 추가: <ul class="notice-list"> 안에 <li>를 한 줄 추가한다.
+      - 특정 날짜까지만 노출할 공지 → data-expires="YYYY-MM-DD" 속성을 단다.
+        값은 "마지막으로 노출할 날짜"(그날까지 표시, 다음 날 자동 제거).
+        예) <li data-expires="2026-12-31">12/31(수) 오전만 진료합니다.</li>
+      - 날짜와 무관한 상시 안내(예: "이 외 토·일 휴무") → 속성 없이 <li>만 둔다.
+  • 자동 만료: 페이지 로드 시 data-expires가 오늘보다 지난 <li>는 스크립트가 제거한다.
+      남은 공지가 하나도 없으면 "현재 등록된 진료 변동 공지가 없습니다."가 대신 표시된다.
+  • 4개월 자동 노출: 월별 주말 진료 공지에 data-month="YYYY-MM"을 달면
+      이번 달부터 3개월 뒤까지(총 4개월)만 보이고, 매달 1일에 자동으로 넘어간다.
+      예) <li data-month="2027-01" data-expires="2027-01-23">1월 토요일: ...</li>
+  • 강조: 첫 줄 제목처럼 굵게 하려면 <li><strong>...</strong></li> 형태로 감싼다.
+  ============================================================
+-->
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>마음투유 정신건강의학과의원</title>
+<meta name="description" content="서울 서초구 양재역 인근 정신건강의학과 전문의 이가원 원장 진료. 진료시간·비급여·오시는 길 안내.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="마음투유 정신건강의학과의원">
+<meta property="og:description" content="서울 서초구 양재역 인근 정신건강의학과 전문의 이가원 원장 진료. 진료시간·비급여·오시는 길 안내.">
+<meta property="og:url" content="https://maumtoyou.kr">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  /* ── 팔레트 (mockup.html 디자인 언어 이식) ───────────────────
+     mockup의 세이지·파인 그린 팔레트를 도입.
+     본문 HTML의 기존 인라인 var(--accent)/(--brown-dark)/(--text-mid)는
+     아래 '별칭'으로 새 팔레트에 매핑해 그대로 동작하게 유지. */
+  :root{
+    --paper:#F5F7F2;   /* 배경 (연한 세이지 오프화이트) */
+    --ink:#22332C;     /* 본문 텍스트 */
+    --pine:#33594A;    /* 단일 포인트색: 딥 파인 그린 */
+    --moss:#A9C4B2;    /* 중간 톤 */
+    --mist:#DCE7DD;    /* 연한 톤 / 구분선 */
+    --sun:#D9A441;     /* 보조 강조색 */
+    --muted:#4A5B53;   /* 본문 보조 텍스트 */
+    --warm-gray:#6C7C73;
+    /* 기존 코드 호환용 별칭 (인라인 style·클래스가 참조) */
+    --accent:var(--pine);
+    --brown-dark:var(--ink);
+    --text-mid:var(--muted);
+    --line:var(--mist);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    font-family:'Noto Sans KR',sans-serif; font-weight:400;
+    background:var(--paper); color:var(--ink);
+    line-height:1.7; letter-spacing:0.01em; -webkit-font-smoothing:antialiased;
+  }
+  .serif{font-family:'Noto Serif KR',serif;}
+  [id]{scroll-margin-top:96px;}            /* 고정 네비 높이만큼 앵커 여백 */
+  ::selection{background:rgba(51,89,74,0.14);}
+
+  /* ── NAV (mockup: 상단 고정·하단 얇은 선·pill CTA) ────────── */
+  nav{
+    display:flex; justify-content:space-between; align-items:center; gap:24px;
+    padding:20px 7vw; background:var(--paper);
+    border-bottom:1px solid var(--mist);
+    position:sticky; top:0; z-index:10;
+  }
+  .logo{font-family:'Noto Serif KR',serif; font-weight:700; font-size:1.2rem; letter-spacing:0.02em; color:var(--ink);}
+  .logo span{color:var(--pine);}
+  .nav-links{display:flex; gap:34px; font-size:0.95rem; font-weight:500;}
+  .nav-links a{color:var(--ink); text-decoration:none; opacity:0.85; transition:color 0.2s,opacity 0.2s;}
+  .nav-links a:hover{color:var(--pine); opacity:1;}
+  .nav-cta{
+    background:var(--pine); color:#fff; border:1.5px solid var(--pine);
+    padding:11px 22px; border-radius:999px; font-size:0.92rem; font-weight:500;
+    text-decoration:none; white-space:nowrap; transition:background 0.2s,border-color 0.2s;
+  }
+  .nav-cta:hover{background:#264134; border-color:#264134;}
+
+  /* ── HERO (mockup: 2단 레이아웃 + 숨쉬는 원) ──────────────── */
+  .hero{
+    display:grid; grid-template-columns:1.15fr 0.85fr; gap:5vw; align-items:center;
+    padding:9vh 7vw 10vh;
+  }
+  .eyebrow{display:inline-block; font-size:0.8rem; font-weight:700; letter-spacing:0.22em; color:var(--pine); margin-bottom:22px;}
+  .hero h1{font-family:'Noto Serif KR',serif; font-size:clamp(2.1rem,4.2vw,3.4rem); line-height:1.35; font-weight:600; margin-bottom:24px; word-break:keep-all;}
+  .hero h1 em{font-style:normal; color:var(--pine);}
+  .hero p{font-size:1.05rem; color:var(--muted); max-width:34em; margin-bottom:38px; font-weight:300;}
+  .btn-row{display:flex; gap:14px; flex-wrap:wrap;}
+  .btn{padding:15px 30px; border-radius:999px; font-size:1rem; font-weight:500; text-decoration:none; display:inline-block; cursor:pointer; transition:background 0.2s,color 0.2s,border-color 0.2s;}
+  .btn-primary{background:var(--pine); color:#fff; border:1.5px solid var(--pine);}
+  .btn-primary:hover{background:#264134; border-color:#264134;}
+  .btn-ghost{background:transparent; color:var(--pine); border:1.5px solid var(--pine);}
+  .btn-ghost:hover{background:rgba(51,89,74,0.07);}
+
+  /* 숨쉬는 원 — 시그니처 요소 (mockup) */
+  .breath-wrap{display:flex; justify-content:center; align-items:center; min-height:380px;}
+  .breath{width:300px; height:300px; border-radius:50%; position:relative;
+    background:radial-gradient(circle at 38% 32%, var(--mist), var(--moss) 72%);
+    animation:breathe 7s ease-in-out infinite;
+    display:flex; justify-content:center; align-items:center;
+    box-shadow:0 30px 70px rgba(51,89,74,0.22);}
+  .breath::before,.breath::after{content:''; position:absolute; border-radius:50%; border:1px solid rgba(51,89,74,0.28);}
+  .breath::before{inset:-26px;}
+  .breath::after{inset:-56px; border-color:rgba(51,89,74,0.14);}
+  .breath-label{font-family:'Noto Serif KR',serif; color:var(--pine); font-size:1rem; letter-spacing:0.3em; text-indent:0.3em;}
+  @keyframes breathe{0%,100%{transform:scale(0.94);}50%{transform:scale(1.05);}}
+  @media (prefers-reduced-motion: reduce){.breath{animation:none;}}
+
+  /* ── SECTIONS (mockup: 흰색/페이퍼 배경 밴딩 + 넓은 여백) ──── */
+  section{padding:9vh 7vw;}
+  .about-section{background:#fff;}
+  .hours-section{background:var(--paper);}
+  .noncov-section{background:#fff;}
+  .map-section{background:var(--paper);}
+  .section-tag{display:inline-block; font-size:0.8rem; font-weight:700; letter-spacing:0.22em; color:var(--pine); margin-bottom:14px; text-transform:uppercase;}
+  .section-title{font-family:'Noto Serif KR',serif; font-size:clamp(1.7rem,3vw,2rem); font-weight:600; color:var(--ink); line-height:1.35;}
+  .divider{width:38px; height:2px; background:var(--moss); margin:16px 0 44px;}
+
+  /* ── 공지 배너 ───────────────────────────────────────────── */
+  .notice-banner{background:var(--paper); padding:6vh 7vw 0; display:flex; flex-direction:column; gap:14px;}
+  .notice-banner-title{font-size:0.8rem; font-weight:700; letter-spacing:0.2em; color:var(--pine); text-transform:uppercase;}
+  .notice-list{list-style:none; display:flex; flex-direction:column; gap:11px;}
+  .notice-list li{font-size:0.95rem; color:var(--muted); line-height:1.7;}
+  .notice-list li strong{color:var(--ink); font-weight:700;}
+  .notice-empty{font-size:0.95rem; color:var(--warm-gray);}
+
+  /* ── 의료진 (mockup: 둥근 카드 + mist 테두리) ──────────────── */
+  .about-wrap{display:flex; gap:52px; flex-wrap:wrap; align-items:flex-start; margin-top:8px;}
+  .about-card{flex:0 0 220px; background:var(--paper); border:1px solid var(--mist); border-radius:18px; padding:30px 26px;}
+  .about-card h3{font-family:'Noto Serif KR',serif; font-size:1.3rem; font-weight:700; color:var(--ink); margin-bottom:10px;}
+  .about-card p{font-size:0.9rem; color:var(--muted); line-height:1.8; font-weight:300;}
+  .about-body{flex:1; min-width:280px;}
+  .career-block{margin-bottom:34px;}
+  .career-block h4{font-size:0.8rem; font-weight:700; letter-spacing:0.16em; text-transform:uppercase; color:var(--pine); margin-bottom:18px; padding-bottom:12px; border-bottom:1px solid var(--mist);}
+  .career-item{display:flex; gap:12px; margin-bottom:12px; font-size:0.95rem; color:var(--muted); line-height:1.6;}
+  .career-dot{width:5px; height:5px; border-radius:50%; background:var(--moss); flex-shrink:0; margin-top:9px;}
+
+  /* ── 표: 가로 구분선(mist) 위주, 헤더는 pine 소문자 자간 ───── */
+  .hours-table,.noncov-table{width:100%; border-collapse:collapse; margin-top:8px;}
+  .hours-table{max-width:560px;}
+  .hours-table th,.noncov-table th{
+    background:transparent; color:var(--pine);
+    font-size:0.75rem; font-weight:700; letter-spacing:0.14em; text-transform:uppercase;
+    text-align:center; padding:12px 14px; border-bottom:2px solid var(--moss);
+  }
+  .hours-table td,.noncov-table td{
+    padding:15px 14px; text-align:center; font-size:0.95rem;
+    color:var(--muted); border-bottom:1px solid var(--mist); word-break:keep-all;
+  }
+  .hours-table td:first-child,.noncov-table td:first-child{text-align:left; font-weight:700; color:var(--ink);}
+  .closed{color:var(--pine)!important; font-weight:500;}
+
+  /* 안내 박스: mockup의 mist 칩 스타일 */
+  .notice-box{
+    margin-top:26px; display:inline-block; padding:16px 20px;
+    background:var(--mist); border-radius:12px;
+    font-size:0.85rem; color:var(--pine); line-height:1.9; max-width:560px;
+  }
+  .noncov-table{max-width:100%;}
+
+  /* ── 오시는길 (mockup: 점선 지도 박스 + pill 링크) ─────────── */
+  .map-wrap{display:flex; gap:52px; flex-wrap:wrap; align-items:flex-start; margin-top:8px;}
+  .map-box{
+    flex:0 0 320px; min-height:250px;
+    display:flex; flex-direction:column; align-items:flex-start; justify-content:center;
+    gap:12px; padding:30px; font-size:0.95rem; color:var(--muted);
+    background:linear-gradient(135deg, var(--mist), #fff);
+    border:1px dashed var(--moss); border-radius:18px;
+  }
+  .map-link{
+    display:inline-block; margin-top:6px; padding:10px 22px; border-radius:999px;
+    background:transparent; color:var(--pine); border:1.5px solid var(--pine);
+    text-decoration:none; font-size:0.9rem; font-weight:500; transition:background 0.2s;
+  }
+  .map-link:hover{background:rgba(51,89,74,0.07);}
+  .addr-info{flex:1; min-width:260px; display:flex; flex-direction:column; gap:28px;}
+  .addr-icon{display:none;}                 /* 이모지 아이콘 자리 — 라벨로 대체 */
+  .addr-row h4{font-size:0.8rem; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:var(--pine); margin-bottom:8px;}
+  .addr-row p{font-size:0.95rem; color:var(--muted); line-height:1.8;}
+  .badge{display:inline-block; font-size:0.75rem; font-weight:500; letter-spacing:0.02em; padding:3px 11px; border-radius:999px; margin-right:6px; color:var(--pine); background:var(--mist);}
+
+  /* ── FOOTER ──────────────────────────────────────────────── */
+  footer{padding:6vh 7vw; border-top:1px solid var(--mist); background:var(--paper); color:var(--warm-gray); font-size:0.85rem; line-height:2;}
+  footer strong{display:block; font-family:'Noto Serif KR',serif; color:var(--ink); font-size:1rem; font-weight:700; margin-bottom:8px;}
+  footer .copy{margin-top:16px; font-size:0.78rem; color:var(--warm-gray); opacity:0.7;}
+
+  /* ── 반응형 ──────────────────────────────────────────────── */
+  @media (max-width:900px){
+    .hero{grid-template-columns:1fr; gap:6vh;}
+    .breath-wrap{min-height:300px;}
+    .nav-links{display:none;}
+  }
+  @media (max-width:600px){
+    nav{padding:16px 6vw;}
+    .nav-cta{padding:9px 16px; font-size:0.85rem;}
+    .hero{padding:7vh 6vw 8vh;}
+    section,.notice-banner,footer{padding-left:6vw; padding-right:6vw;}
+    .btn-row{flex-direction:column;}
+    .btn-row .btn{width:100%; text-align:center;}
+    .breath{width:240px; height:240px;}
+    .about-wrap,.map-wrap{gap:34px;}
+    .about-card{flex:1 1 100%;}
+    .map-box{flex:1 1 100%;}
+    /* 경력/학회 2단 그리드 → 1단 (인라인 style 덮어쓰기) */
+    .about-body > div[style]{grid-template-columns:1fr !important; gap:0 !important;}
+    .hours-table th,.noncov-table th{padding:10px 8px; letter-spacing:0.08em;}
+    .hours-table td,.noncov-table td{padding:12px 8px; font-size:0.9rem;}
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">마음투유 <span>정신건강의학과의원</span></div>
+  <div class="nav-links">
+    <a href="#about">의료진</a>
+    <a href="#hours">진료시간</a>
+    <a href="#noncov">비급여</a>
+    <a href="#map">오시는길</a>
+  </div>
+  <a class="nav-cta" href="tel:02-576-2021">전화 문의</a>
+</nav>
+
+<!-- 히어로 -->
+<section class="hero">
+  <div>
+    <span class="eyebrow">서초 양재 · 정신건강의학과의원</span>
+    <h1 class="serif">마음을 돌보는 시간,<br><em>마음투유</em>가 함께합니다</h1>
+    <p>천천히, 당신의 속도에 맞춰 마음을 살피는 진료.<br>편안하게 이야기 나눌 수 있는 공간에서 함께하겠습니다.</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="tel:02-576-2021">전화 문의 02-576-2021</a>
+      <a class="btn btn-ghost" href="#hours">진료시간 안내</a>
+    </div>
+  </div>
+  <div class="breath-wrap">
+    <div class="breath"><span class="breath-label">숨 · 쉼</span></div>
+  </div>
+</section>
+
+<!-- 공지사항 배너 (공지가 있을 때만 표시 — 아래 스크립트가 제어) -->
+<div class="notice-banner" id="notice">
+  <div class="notice-banner-title">공지사항 · 진료 변동 안내</div>
+  <ul class="notice-list">
+    <li><strong>진료 변동 · 주말 진료 안내</strong></li>
+    <li data-expires="2026-12-11">12/11(금) 오후 2시까지 단축진료 (09:30 – 14:00)</li>
+    <li data-expires="2027-01-02">12/28(월) – 1/2(토) 병원 휴가 휴진합니다.</li>
+    <li data-month="2027-01" data-expires="2027-01-12">1/12(화) 외부강연으로 휴진합니다.</li>
+    <li data-month="2026-12" data-expires="2026-12-12">12월 토요일: 12/12(토) 진료 (09:30 – 13:00)</li>
+    <li data-month="2027-01" data-expires="2027-01-23">1월 토요일: 1/9(토) · 1/23(토) 진료 (09:30 – 13:00)</li>
+    <li data-month="2027-02" data-expires="2027-02-20">2월 토요일: 2/6(토) · 2/20(토) 진료 (09:30 – 13:00)</li>
+    <li data-month="2027-03" data-expires="2027-03-20">3월 토요일: 3/6(토) · 3/20(토) 진료 (09:30 – 13:00)</li>
+    <li data-month="2027-04" data-expires="2027-04-24">4월 토요일: 4/10(토) · 4/24(토) 진료 (09:30 – 13:00)</li>
+    <li data-month="2027-05" data-expires="2027-05-29">5월 토요일: 5/1(토) · 5/15(토) · 5/29(토) 진료 (09:30 – 13:00)</li>
+    <li data-month="2027-06" data-expires="2027-06-26">6월 토요일: 6/12(토) · 6/26(토) 진료 (09:30 – 13:00)</li>
+    <li data-month="2027-07" data-expires="2027-07-24">7월 토요일: 7/10(토) · 7/24(토) 진료 (09:30 – 13:00)</li>
+    <li data-month="2027-08" data-expires="2027-08-28">8월 토요일: 8/7(토) · 8/28(토) 진료 (09:30 – 13:00)</li>
+    <li data-month="2027-09" data-expires="2027-09-18">9월 토요일: 9/4(토) · 9/18(토) 진료 (09:30 – 13:00)</li>
+    <li data-month="2027-10" data-expires="2027-10-30">10월 토요일: 10/2(토) · 10/16(토) · 10/30(토) 진료 (09:30 – 13:00)</li>
+    <li data-month="2027-11" data-expires="2027-11-27">11월 토요일: 11/13(토) · 11/27(토) 진료 (09:30 – 13:00)</li>
+    <li data-month="2027-12" data-expires="2027-12-25">12월 토요일: 12/11(토) · 12/25(토) 진료 (09:30 – 13:00)</li>
+    <li>이 외 토요일·일요일은 휴무입니다.</li>
+  </ul>
+</div>
+
+<!-- 의료진 -->
+<section class="about-section" id="about">
+  <div class="section-tag">의료진</div>
+  <h2 class="section-title">대표원장 프로필</h2>
+  <div class="divider"></div>
+  <div class="about-wrap">
+    <div class="about-card">
+      <h3>이가원 원장</h3>
+      <p>정신건강의학과 전문의<br>의학박사</p>
+    </div>
+    <div class="about-body">
+      <div class="career-block">
+        <h4>학력 &amp; 자격</h4>
+        <div class="career-item"><div class="career-dot"></div><span>정신건강의학과 전문의 / 의학박사</span></div>
+        <div class="career-item"><div class="career-dot"></div><span>서울대학교병원 정신건강의학과 전임의</span></div>
+        <div class="career-item"><div class="career-dot"></div><span>노인정신건강의학 세부전문의</span></div>
+        <div class="career-item"><div class="career-dot"></div><span>대한신경정신의학회 임상뇌파인증의</span></div>
+        <div class="career-item"><div class="career-dot"></div><span>서초구 치매안심주치의</span></div>
+        <div class="career-item"><div class="career-dot"></div><span>EMDR Institute Training 수료</span></div>
+        <div class="career-item"><div class="career-dot"></div><span>정서중심부부치료(EFT) Externship 수료</span></div>
+        <div class="career-item"><div class="career-dot"></div><span>Oxford Mindfulness Center MBCT Seed 수료</span></div>
+        <div class="career-item"><div class="career-dot"></div><span>뉴로모듈레이션 치료 전문가과정 수료</span></div>
+        <div class="career-item"><div class="career-dot"></div><span>IQCB 인증 국제 정량화뇌파(QEEG) 전문가</span></div>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; flex-wrap: wrap;">
+        <div class="career-block">
+          <h4>주요 경력</h4>
+          <div class="career-item"><div class="career-dot"></div><span>영남대학교병원 정신건강의학과 외래교수</span></div>
+          <div class="career-item"><div class="career-dot"></div><span>전 서울대학교병원 치매클리닉 전임 전문의</span></div>
+          <div class="career-item"><div class="career-dot"></div><span>전 노원구보건소 정신건강의학과 진료전문의</span></div>
+          <div class="career-item"><div class="career-dot"></div><span>전 희망병원 부원장</span></div>
+        </div>
+        <div class="career-block">
+          <h4>학회 활동</h4>
+          <div class="career-item"><div class="career-dot"></div><span>대한신경정신의학회 정회원</span></div>
+          <div class="career-item"><div class="career-dot"></div><span>대한불안의학회 정회원</span></div>
+          <div class="career-item"><div class="career-dot"></div><span>대한노인정신의학회 평생회원</span></div>
+          <div class="career-item"><div class="career-dot"></div><span>대한중독정신의학회 평생회원</span></div>
+          <div class="career-item"><div class="career-dot"></div><span>대한명상의학회 평생회원</span></div>
+          <div class="career-item"><div class="career-dot"></div><span>대한정신약물학회 정회원</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 진료시간 -->
+<section class="hours-section" id="hours">
+  <div class="section-tag">진료시간</div>
+  <h2 class="section-title">진료 안내</h2>
+  <div class="divider"></div>
+  <table class="hours-table">
+    <thead>
+      <tr>
+        <th style="text-align:left; padding-left:14px;">요일</th>
+        <th>진료시간</th>
+        <th>비고</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>월요일</td>
+        <td>10:00 – 16:00</td>
+        <td>점심시간 없음</td>
+      </tr>
+      <tr>
+        <td>화요일</td>
+        <td>10:00 – 18:00</td>
+        <td style="color:var(--accent);">휴게 13:00–14:00</td>
+      </tr>
+      <tr>
+        <td>수요일</td>
+        <td>10:00 – 19:00</td>
+        <td style="color:var(--accent);">휴게 13:00–14:00</td>
+      </tr>
+      <tr>
+        <td>목요일</td>
+        <td class="closed">휴진</td>
+        <td>—</td>
+      </tr>
+      <tr>
+        <td>금요일</td>
+        <td>10:00 – 18:00</td>
+        <td style="color:var(--accent);">휴게 13:00–14:00</td>
+      </tr>
+      <tr>
+        <td>토요일</td>
+        <td>09:30 – 13:00</td>
+        <td style="color:var(--accent);">변동 — 공지 확인</td>
+      </tr>
+      <tr>
+        <td>일·공휴일</td>
+        <td class="closed">휴진</td>
+        <td>—</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="notice-box">
+    화·수·금요일 점심시간: 13:00 – 14:00 (12:50 접수 마감)<br>
+    진료 종료 <strong>15분 전</strong> 접수 마감됩니다.<br>
+    토요일 진료는 <strong>변동</strong>될 수 있습니다. 상단 공지사항을 확인하거나 전화 문의 바랍니다.<br>
+    문의: 02-576-2021
+  </div>
+</section>
+
+<!-- 비급여 -->
+<section class="noncov-section" id="noncov">
+  <div class="section-tag">비급여 항목</div>
+  <h2 class="section-title">비급여 진료비 안내</h2>
+  <div class="divider"></div>
+  <table class="noncov-table">
+    <thead>
+      <tr>
+        <th style="text-align:left; padding-left:14px;">항목</th>
+        <th>분류</th>
+        <th>비용</th>
+        <th>비고</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>자율신경계이상검사 (심박변이도검사)</td>
+        <td>기능검사료</td>
+        <td>20,000원</td>
+        <td>HRV</td>
+      </tr>
+      <tr>
+        <td>증상 및 행동 평가척도 — 우울척도</td>
+        <td>기능검사료</td>
+        <td>100,000원</td>
+        <td>—</td>
+      </tr>
+      <tr>
+        <td>진단서 (일반)</td>
+        <td>제증명수수료</td>
+        <td>20,000원</td>
+        <td>—</td>
+      </tr>
+      <tr>
+        <td>진단서 (근로능력평가용)</td>
+        <td>제증명수수료</td>
+        <td>10,000원</td>
+        <td>—</td>
+      </tr>
+      <tr>
+        <td>병무용 진단서</td>
+        <td>제증명수수료</td>
+        <td>20,000원</td>
+        <td>—</td>
+      </tr>
+      <tr>
+        <td>영문진단서 (일반)</td>
+        <td>제증명수수료</td>
+        <td>20,000원</td>
+        <td>—</td>
+      </tr>
+      <tr>
+        <td>확인서 (통원)</td>
+        <td>제증명수수료</td>
+        <td>3,000원</td>
+        <td>—</td>
+      </tr>
+      <tr>
+        <td>장애인증명서</td>
+        <td>제증명수수료</td>
+        <td>1,000원</td>
+        <td>—</td>
+      </tr>
+      <tr>
+        <td>진료기록사본</td>
+        <td>제증명수수료</td>
+        <td>장당 1,000원</td>
+        <td>—</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="notice-box" style="max-width:100%; margin-top:14px;">
+    비급여 진료비는 건강보험 적용이 되지 않으며, 자세한 금액은 내원 또는 전화 문의 바랍니다. (02-576-2021)
+  </div>
+</section>
+
+<!-- 오시는길 -->
+<section class="map-section" id="map">
+  <div class="section-tag">오시는길</div>
+  <h2 class="section-title">찾아오시는 방법</h2>
+  <div class="divider"></div>
+  <div class="map-wrap">
+    <div class="map-box">
+      <div style="font-weight:600; color:var(--brown-dark); font-size:14px;">마음투유 정신건강의학과의원</div>
+      <div style="color:var(--text-mid);">서울 서초구 강남대로 48-6<br>한석빌딩 6층</div>
+      <a href="https://map.naver.com/v5/search/서울+서초구+강남대로+48-6" target="_blank" class="map-link">네이버 지도 열기</a>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="https://map.naver.com/p/search/마음투유정신건강의학과의원" target="_blank" rel="noopener" class="map-link" style="margin-top:0; padding:9px 16px; font-size:0.85rem;">네이버 지도 길찾기</a>
+        <a href="https://place.map.kakao.com/771308401" target="_blank" rel="noopener" class="map-link" style="margin-top:0; padding:9px 16px; font-size:0.85rem;">카카오맵 길찾기</a>
+      </div>
+    </div>
+    <div class="addr-info">
+      <div class="addr-row">
+        <div class="addr-icon"></div>
+        <div>
+          <h4>주소</h4>
+          <p>서울특별시 서초구 강남대로 48-6<br>한석빌딩 6층</p>
+        </div>
+      </div>
+      <div class="addr-row">
+        <div class="addr-icon"></div>
+        <div>
+          <h4>전화 / 팩스</h4>
+          <p>Tel. 02-576-2021 &nbsp;|&nbsp; Fax. 02-576-2022</p>
+        </div>
+      </div>
+      <div class="addr-row">
+        <div class="addr-icon"></div>
+        <div>
+          <h4>지하철</h4>
+          <p><span class="badge">신분당</span> 양재시민의숲역 173m 이내</p>
+        </div>
+      </div>
+      <div class="addr-row">
+        <div class="addr-icon"></div>
+        <div>
+          <h4>주차</h4>
+          <p>인근 공영주차장 이용 가능</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <strong>마음투유 정신건강의학과의원</strong>
+  서울특별시 서초구 강남대로 48-6 한석빌딩 6층 &nbsp;|&nbsp; 대표전화: 02-576-2021 &nbsp;|&nbsp; 팩스: 02-576-2022<br>
+  사업자번호: 729-93-01854 &nbsp;|&nbsp; 대표자: 이가원
+  <div class="copy">© 마음투유 정신건강의학과의원. All rights reserved.</div>
+</footer>
+
+<script>
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      const t = document.querySelector(a.getAttribute('href'));
+      if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  // 공지 자동 만료: data-expires(마지막 유효일)가 오늘보다 지난 <li>를 제거.
+  // 남은 공지가 없으면 .notice-empty 안내로 대체한다.
+  (function () {
+    const list = document.querySelector('.notice-list');
+    if (!list) return;
+
+    // 오늘 날짜를 로컬 기준 YYYY-MM-DD 문자열로. 만료일 당일까지는 유효(노출).
+    const now = new Date();
+    const today = now.getFullYear() + '-' +
+      String(now.getMonth() + 1).padStart(2, '0') + '-' +
+      String(now.getDate()).padStart(2, '0');
+
+    list.querySelectorAll('li[data-expires]').forEach(li => {
+      if (li.getAttribute('data-expires') < today) li.remove();
+    });
+
+    // 4개월 자동 노출: data-month가 이번 달 ~ 3개월 뒤 사이인 공지만 보이고 나머지는 숨긴다.
+    // (매달 1일이 되면 오래된 달은 사라지고 새 달이 자동으로 붙는다)
+    const thisMonth = now.getFullYear() * 12 + now.getMonth();
+    list.querySelectorAll('li[data-month]').forEach(li => {
+      const parts = li.getAttribute('data-month').split('-');
+      if (parts.length < 2) return;
+      const idx = parseInt(parts[0], 10) * 12 + (parseInt(parts[1], 10) - 1);
+      if (isNaN(idx) || idx < thisMonth || idx > thisMonth + 3) {
+        li.style.display = 'none';
+      }
+    });
+
+    // 남은 공지 <li>가 하나도 없으면 목록을 빈 상태 안내로 교체.
+    if (!list.querySelector('li')) {
+      const empty = document.createElement('p');
+      empty.className = 'notice-empty';
+      empty.textContent = '현재 등록된 진료 변동 공지가 없습니다.';
+      list.replaceWith(empty);
+    }
+  })();
+
+  // 공지 배너 노출 제어: 남은 공지 <li>가 하나도 없으면 배너 전체를 숨긴다.
+  // (위 만료 스크립트가 먼저 실행된 뒤 판단 → 공지가 있을 때만 자연스럽게 보임)
+  (function () {
+    const banner = document.getElementById('notice');
+    if (banner && !banner.querySelector('.notice-list li')) {
+      banner.style.display = 'none';
+    }
+  })();
+</script>
+</body>
+</html>
